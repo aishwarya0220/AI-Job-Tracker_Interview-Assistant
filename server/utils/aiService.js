@@ -96,16 +96,16 @@ async function evaluateInterviewAnswer({
     4. Dont include greetings/fluff/introductory pleasantries.
         `.trim()
 
-    const response = 
-    // 'AI features turned off due to token limitations'
-    
-    await AI.models.generateContent({
+    const response = await AI.models.generateContent({
         model: 'gemini-3.1-flash-lite',
         contents: prompt,
         config: {
             temperature: 0.5
         }
     })
+    // 'AI features turned off due to token limitations'
+    
+    
     
     return response
 }
