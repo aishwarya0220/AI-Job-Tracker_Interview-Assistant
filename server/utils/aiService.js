@@ -65,7 +65,7 @@ async function generateInterviewQuestions(
         }
         
     })
-    return response
+    return JSON.parse(response.text)
 }
 
 async function evaluateInterviewAnswer({
@@ -107,7 +107,7 @@ async function evaluateInterviewAnswer({
     
     
     
-    return response
+    return response.text
 }
 
 module.exports = {
