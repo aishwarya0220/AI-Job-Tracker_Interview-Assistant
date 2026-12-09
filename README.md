@@ -1,56 +1,63 @@
-# JobTrack AI: Job Tracker & AI Interview Assistant
+# AI Job Tracker & Interview Assistant
 
-A full-stack MERN app to track job applications, practise AI-generated mock interviews for each role, and plan your prep on a kanban task board.
+A full-stack MERN application to track job applications, plan interview prep on a drag-and-drop Kanban board, and practise with AI-generated mock interviews tailored to each job description.
 
-## Live link
+**Stack:** Next.js · TypeScript · Node.js · Express · MongoDB · Gemini API
+
+**Live demo:**: https://drive.google.com/file/d/1bNOfgA-0pR6vOiZOtmyL53kkcBsJlf9U/view?usp=sharing (AI interview feature)
 
 https://ai-job-tracker-interview-assistant.vercel.app/
 
 ## Features
 
-- **Authentication**: register / login with bcrypt-hashed passwords and JWT stored in an HTTP-only cookie
-- **Application tracker**: add jobs with a description, update status (Applied, Interviewing, Offered, Rejected), delete, and see summary counts
-- **AI mock interviews**: Gemini generates role-specific questions from the job description, then gives feedback on your answers
-- **Task tracker**: drag-and-drop kanban board (backlog to completed) with LeetCode-specific fields
+- **Authentication:** register and login with bcrypt-hashed passwords and a JWT stored in an HTTP-only cookie, with protected routes and clear error messages
+- **Application tracker:** add jobs with a description, update status (Applied, Interviewing, Offered, Rejected), delete, and see live summary counts
+- **AI mock interviews:** Gemini generates five role-specific questions from the job description, saves them, and gives feedback on each answer using the recent conversation as context
+- **Task board:** Kanban columns (Backlog, Scheduled, In Progress, Review, Completed) with drag-and-drop ordering saved to the database, plus LeetCode-specific fields (difficulty, topic)
+- **Resilient UX:** loading, empty and error states, and a wake-up flow for free-tier hosting that sleeps when idle
+
+## Performance
+
+Lighthouse scores (Performance / Accessibility / Best Practices / SEO):
+
+| Page | Performance | Accessibility | Best Practices | SEO |
+| --- | --- | --- | --- | --- |
+| Dashboard | 100 | 95 | 100 | 100 |
+| Kanban | 100 | 94 | 100 | 100 |
+| Login | 100 | 100 | 96 | 91 |
 
 ## Tech stack
 
-| Layer | Tech |
+| Layer | Technologies |
 | --- | --- |
 | Frontend | Next.js (App Router), React, TypeScript, Tailwind CSS, shadcn/ui, @hello-pangea/dnd |
-| Backend | Node.js, Express, JWT, bcryptjs |
-| Database | MongoDB with Mongoose, **MongoDB Atlas** |
-| AI | Google Gemini API |
+| Backend | Node.js, Express, JWT, bcryptjs, cookie-parser, CORS |
+| Database | MongoDB with Mongoose |
+| AI | Google Gemini API (`@google/genai`) |
+| Hosting | Vercel (frontend), Render (API), MongoDB Atlas |
 
-## Project structure
+## Architecture
 
 ```
-index.js          Express entry point
-server/           routes, models, auth middleware, AI service
-frontend/         Next.js app (src/app)
+Browser ──► Vercel (Next.js) ──/api/* rewrite──► Render (Express API) ──► MongoDB
+                                                        └──► Gemini API
 ```
 
-## Run locally
+The browser only talks to the Vercel domain. Vercel proxies `/api/*` to the Express API, so the login cookie is first-party. This fixed login failures on iOS Safari (WebKit), which does not send cookies set by a different domain.
 
-Requires Node 20+ and a MongoDB database (Atlas works).
+## Design decisions
 
-```bash
-# 1. Backend (project root)
-cp .env.example .env        # fill in MONGODB_URI, JWT_SECRET, GEMINI_API_KEY
-npm install
-node .                      # http://localhost:8000
-
-# 2. Frontend
-cd frontend
-npm install
-npm run dev                 # http://localhost:3000
-```
+- **HTTP-only cookie instead of localStorage** for the JWT, so scripts in the page cannot read the token
+- **Ownership checks** on every job and task route, so users can only read or change their own data
+- **Reverse proxy through Vercel** to keep cookies first-party and avoid cross-site cookie restrictions
+- **Server wake-up check:** the free Render instance sleeps after inactivity and the proxy returns an error page while it starts, so the frontend pings the API until it answers with JSON before sending login or data requests
+- **Questions are generated once and stored** per job, so reopening the mock interview does not spend extra AI calls
 
 ## API overview
 
 | Method | Route | Description |
 | --- | --- | --- |
-| POST | `/register`, `/login`, `/logout` | Auth |
+| POST | `/register`, `/login`, `/logout` | Authentication |
 | GET | `/user/me` | Current user |
 | GET / POST | `/jobs` | List / create applications |
 | PUT / DELETE | `/jobs/:id` | Update / delete an application |
@@ -59,7 +66,29 @@ npm run dev                 # http://localhost:3000
 | GET / POST / PUT / DELETE | `/tasks` | Kanban tasks |
 | PATCH | `/tasks/reorder` | Save drag-and-drop order |
 
+## Run locally
+
+Requires Node 20+, a MongoDB database (Atlas works) and a Gemini API key.
+
+```bash
+# Backend (project root)
+cp .env.example .env     # MONGODB_URI, JWT_SECRET, GEMINI_API_KEY
+npm install
+node .                   # http://localhost:8000
+
+# Frontend
+cd frontend
+npm install
+npm run dev              # http://localhost:3000
+```
+
 ## Deployment
 
-- **Backend** (Render, Railway, etc.): deploy the repo root, start command `node .`, set `MONGODB_URI`, `JWT_SECRET`, `GEMINI_API_KEY`, `NODE_ENV=production`, `CLIENT_URL=<your frontend URL>`.
-- **Frontend** (Vercel): set the root directory to `frontend` and add `NEXT_PUBLIC_API_URL=/api` and `BACKEND_URL=<your backend URL>`. Requests to `/api/*` are proxied to the backend so the auth cookie works in all browsers.
+- **Backend (Render):** root directory = repo root, start command `node .`. Set `MONGODB_URI`, `JWT_SECRET`, `GEMINI_API_KEY`, `NODE_ENV=production`, `CLIENT_URL=<your frontend URL>`.
+- **Frontend (Vercel):** root directory = `frontend`. Set `NEXT_PUBLIC_API_URL=/api` and `BACKEND_URL=<your Render URL>`.
+
+## What I would improve next
+
+- Refresh tokens and rate limiting on the AI endpoints
+- Automated tests for the API routes and key UI flows
+- Export applications and interview notes
